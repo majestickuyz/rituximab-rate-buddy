@@ -613,6 +613,20 @@ html[data-theme="hc"] .welcome-preview,html[data-theme="eink"] .welcome-preview{
 .welcome-card .btn.primary{min-height:64px;font-size:20px}
 .welcome-card .btn.continue{background:var(--card2);box-shadow:none}
 @media (prefers-reduced-motion:reduce){.welcome-card{animation:none!important}}
+
+/* five tabs: keep labels on one line at 360-390px */
+.tabbar{gap:4px;padding-left:calc(4px + env(safe-area-inset-left));padding-right:calc(4px + env(safe-area-inset-right))}
+.tab{font-size:12px;padding:4px 1px;min-width:0}
+.tab .lbl{display:block;max-width:100%;white-space:nowrap;line-height:1.15}
+html[data-big="1"] .tab{font-size:12.5px}
+html[data-big="1"] .tabbar{gap:4px}
+@media (max-width:400px){
+  .tabbar{gap:3px;padding-left:calc(3px + env(safe-area-inset-left));padding-right:calc(3px + env(safe-area-inset-right))}
+  .tab{font-size:11px;padding:3px 0;border-width:2px;letter-spacing:-0.15px}
+  html[data-theme="hc"] .tab,html[data-theme="eink"] .tab{border-width:2px}
+}
+.refsjump{margin:12px 0 0;font-weight:800}
+.refsjump a,.ana .anasrc a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:800}
 </style>
 </head>
 <body>
@@ -709,6 +723,9 @@ html[data-theme="hc"] .welcome-preview,html[data-theme="eink"] .welcome-preview{
 
   <!-- REACTIONS (reference) -->
   <section id="p-rx" class="panel" hidden aria-labelledby="t-rx"><div id="rxRef"></div></section>
+
+  <!-- REFERENCES -->
+  <section id="p-refs" class="panel" hidden aria-labelledby="t-refs"><div id="refsView"></div></section>
   </main>
 </div>
 
@@ -773,10 +790,11 @@ html[data-theme="hc"] .welcome-preview,html[data-theme="eink"] .welcome-preview{
   </div>
 </div>
 <nav class="tabbar" role="tablist" aria-label="Sections">
-  <button class="tab" role="tab" id="t-setup" data-t="setup" aria-selected="true"><span class="ic">🧪</span>Setup</button>
-  <button class="tab" role="tab" id="t-run" data-t="run" aria-selected="false"><span class="ic">⏱️</span>Timer<span class="dotb"></span></button>
-  <button class="tab" role="tab" id="t-ref" data-t="ref" aria-selected="false"><span class="ic">📋</span>Tables</button>
-  <button class="tab" role="tab" id="t-rx" data-t="rx" aria-selected="false"><span class="ic">🩺</span>Reactions</button>
+  <button class="tab" role="tab" id="t-setup" data-t="setup" aria-selected="true"><span class="ic" aria-hidden="true">🧪</span><span class="lbl">Setup</span></button>
+  <button class="tab" role="tab" id="t-run" data-t="run" aria-selected="false"><span class="ic" aria-hidden="true">⏱️</span><span class="lbl">Timer</span><span class="dotb"></span></button>
+  <button class="tab" role="tab" id="t-ref" data-t="ref" aria-selected="false"><span class="ic" aria-hidden="true">📋</span><span class="lbl">Tables</span></button>
+  <button class="tab" role="tab" id="t-rx" data-t="rx" aria-selected="false"><span class="ic" aria-hidden="true">🩺</span><span class="lbl">Reactions</span></button>
+  <button class="tab" role="tab" id="t-refs" data-t="refs" aria-selected="false" aria-label="References"><span class="ic" aria-hidden="true">📖</span><span class="lbl">References</span></button>
 </nav>
 <div class="fx" id="fx" aria-hidden="true"></div>
 
@@ -2167,11 +2185,15 @@ function renderRxRef(){
     h+=rxRefCard({c:o.c,cls:o.cls,name:o.name,line:o.line,signs:o.signs,acts:o.acts,note:o.note,src:o.src,n:o.id==="delayed"?1:2},o.id);
   });
   h+='<div class="rxnote"><span class="rxrest">'+esc(RX_RESTART)+'</span> The app never suggests or calculates a restart rate. Rates always come straight from the chart.</div>';
-  h+='<h3 style="margin:16px 0 0;font-size:16px">References</h3>';
+  h+='<p class="refsjump"><a href="#references" data-goto="refs">See References</a></p></div>';
+  $("rxRef").innerHTML=h;
+}
+function renderRefsView(){
+  var h='<div class="card rxref"><h2>References</h2>';
   h+=srcPdfLinks();
   h+='<ul class="rxrefs">'+RX_REFS.map(function(r,i){return '<li>'+esc(r)+(RX_REF_URLS[i]||[]).map(function(u){return ' <a class="rxlink" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(u.replace(/^https:\/\//,""))+'</a>';}).join("")+'</li>';}).join("")+'</ul>';
   h+='<p class="hint">Sources opened and read on '+RX_REVIEWED+'. Content last reviewed '+RX_REVIEWED+'. Some sources are older or expired (flagged above). Not yet signed off by pharmacy or SACT governance: check with your governance lead before wider use.</p></div>';
-  $("rxRef").innerHTML=h;
+  $("refsView").innerHTML=h;
 }
 
 /* ---------- infusion reactions: record logic ---------- */
@@ -2512,7 +2534,7 @@ function anaHTML(){
   h+='</div></div>';
   h+=anaStep(R,9,A.a_rev);
   h+='<div class="anabox"><p>Observe for at least 6 hours after two adrenaline doses and at least 12 hours for severe features (RCUK risk-stratified). Antihistamines and steroids are not first-line. Same drug again only after senior review.</p><p><span class="rxrest">'+esc(RX_RESTART)+'</span></p></div>';
-  h+='<p class="anasrc">Sources: Resuscitation Council UK, May 2021 [3]; UK SACT Board, 8 Aug 2025 [4]; UKONS v4.0, 13 Feb 2023 [5]. Last reviewed '+RX_REVIEWED+'.</p>';
+  h+='<p class="anasrc">Sources: Resuscitation Council UK, May 2021 [3]; UK SACT Board, 8 Aug 2025 [4]; UKONS v4.0, 13 Feb 2023 [5]. Last reviewed '+RX_REVIEWED+'. <a href="#references" data-goto="refs">See References</a></p>';
   h+='<div class="anabox"><div class="rxsyms">'+rxDocBtn(R)+'</div>';
   if(!R.confirmed)h+='<button type="button" class="btn go" data-rx="confirm" data-f="confirm">\u2714 Confirm reaction (start the record)</button><p>Nothing is recorded until you confirm. Adrenaline times you have tapped are kept and added.</p>';
   else h+='<p><b>\u2714 Recorded at '+tStr(R.confirmed)+'.</b> Set the outcome in the record sheet.</p>';
@@ -2615,9 +2637,30 @@ function rxRecordItems(A){
 }
 
 /* ---------- tabs & update ---------- */
+
+function hideReactionOverlays(){
+  RX.open=false;RX.ana=false;
+  var rs=$("rxSheet"), an=$("anaScreen");
+  if(rs)rs.hidden=true;
+  if(an)an.hidden=true;
+  rxBarUpdate();
+}
+function openReferences(updateHash){
+  hideReactionOverlays();
+  showTab("refs");
+  if(updateHash!==false){
+    try{history.replaceState(null,"","#references");}catch(e){}
+  }
+}
+function tabFromHash(){
+  var h=(location.hash||"").replace(/^#/,"").toLowerCase();
+  if(h==="references"||h==="refs")return "refs";
+  return null;
+}
+
 function showTab(t){
   S.tab=t;
-  ["setup","run","ref","rx"].forEach(function(k){
+  ["setup","run","ref","rx","refs"].forEach(function(k){
     $("p-"+k).hidden=k!==t;
     $("t-"+k).setAttribute("aria-selected",k===t?"true":"false");
   });
@@ -2625,6 +2668,7 @@ function showTab(t){
   if(t==="setup"){var mo=MOODS[W.cur]||MOODS.review;setMascot(mo.m,mo.t);}
   else if(t==="run")setMascot("cheer","You've got this!");
   else if(t==="rx")setMascot("think","Reactions at a glance");
+  else if(t==="refs")setMascot("think","Sources and the trust chart");
   else setMascot("think","Chart check!");
   renderRun();
 }
@@ -2749,7 +2793,22 @@ function maybeWelcome(){
 }
 
 /* ---------- wiring ---------- */
-document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){showTab(b.getAttribute("data-t"));});});
+document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){
+  var t=b.getAttribute("data-t");
+  if(t==="refs"){openReferences(true);return;}
+  showTab(t);
+  if(location.hash){try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
+});});
+document.addEventListener("click",function(e){
+  var a=e.target.closest("[data-goto='refs']");
+  if(!a)return;
+  e.preventDefault();
+  openReferences(true);
+});
+window.addEventListener("hashchange",function(){
+  if(tabFromHash()==="refs")openReferences(false);
+});
+
 $("toast").addEventListener("click",function(){showTab("run");});
 $("toSetup").addEventListener("click",function(){openSetupAt(derive().isChartFirst?"row":"bsa");});
 $("wizBody").addEventListener("click",wizClick);
@@ -2782,9 +2841,11 @@ $("rxBody").addEventListener("input",rxInput);
 $("rxStat").addEventListener("click",function(e){if(e.target.closest("[data-rxs]")){var l=rxList();if(l.length)openRx(l[l.length-1]);}});
 $("promptWatch").textContent=RX_WATCH;
 renderRxRef();
+renderRefsView();
 if(PREF.big)document.documentElement.setAttribute("data-big","1");
 renderSettings();updateNet();
 maybeWelcome();
+if(tabFromHash()==='refs')openReferences(false);
 $("tgSound").addEventListener("click",function(){
   T.sound=!T.sound;var b=$("tgSound");b.setAttribute("aria-pressed",String(T.sound));b.textContent="🔔 Sound: "+(T.sound?"on":"off");
   if(T.sound)beep();
