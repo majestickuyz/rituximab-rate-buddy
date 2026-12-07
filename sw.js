@@ -1,7 +1,7 @@
 /* Rituximab Rate Buddy service worker: cache-first precache of every file.
    The cache name carries a content hash, so any change to the app creates a new cache
    and the activate step deletes the old ones. */
-const VERSION = "6ba15cf0b677";
+const VERSION = "4dbdea588fb4";
 const CACHE = "rrb-" + VERSION;
 const PRECACHE = [
   "./",
@@ -9,7 +9,8 @@ const PRECACHE = [
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
-  "./apple-touch-icon.png"
+  "./apple-touch-icon.png",
+  "./trust-rituximab-chart.pdf"
 ];
 
 self.addEventListener("install", (event) => {

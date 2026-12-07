@@ -594,6 +594,7 @@ details.rxc.cD{border-left-color:var(--ink2)}
 .rxlink{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:700;word-break:break-all;overflow-wrap:anywhere;display:block;margin-top:3px}
 a.btn{text-decoration:none;box-sizing:border-box}
 .pdflink{width:100%;margin:8px 0;justify-content:center;text-align:center;white-space:normal;height:auto;line-height:1.3;text-wrap:balance}
+.factlink{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:700;font-size:13px;display:inline-block;margin:2px 0 8px;line-height:1.3;max-width:100%}
 </style>
 </head>
 <body>
@@ -717,7 +718,7 @@ a.btn{text-decoration:none;box-sizing:border-box}
     <p id="installHint" hidden></p>
     <button type="button" class="btn setbtn" id="installBtn" hidden>📲 Install app</button>
     <h3 class="sh">About</h3>
-    <p>Clinical aid only. Pump rates come from the trust chart. The link below is the official Royal Marsden patient information factsheet, not the rate chart.</p>
+    <p>Clinical aid only. Verify every dose and rate against the trust protocol and the prescription.</p>
     <div id="pdfLinkWrap"></div>
     <button type="button" class="btn go big" id="themeDone" style="margin-top:16px">Done</button>
   </div>
@@ -749,9 +750,11 @@ a.btn{text-decoration:none;box-sizing:border-box}
 
 <script>
 "use strict";
-/* Swap url and label here when the trust rituximab rate-chart PDF is provided.
-   Until then this is the official Royal Marsden patient information factsheet, not the chart. */
-var RRB_SRC_PDF={url:"https://patientinfolibrary.royalmarsden.nhs.uk/document/download/1263",label:"Royal Marsden rituximab factsheet (PDF), opens official site"};
+/* Primary View PDF: the trust rate chart, hosted with the app as a relative file.
+   The single-file build rewrites the url to the absolute GitHub Pages address.
+   The Royal Marsden patient factsheet stays in RRB_FACTSHEET as a secondary official-site link. */
+var RRB_SRC_PDF={url:"trust-rituximab-chart.pdf",label:"Trust rituximab rate chart (PDF)"};
+var RRB_FACTSHEET={url:"https://patientinfolibrary.royalmarsden.nhs.uk/document/download/1263",label:"Royal Marsden rituximab factsheet (PDF), opens official site"};
 /* ---------- chart data (transcribed from the trust chart) ---------- */
 var RATES=[50,100,150,200,250,300,350,400];
 var CHART={
@@ -1433,6 +1436,12 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 function srcPdfAnchor(extraClass){
   return '<a class="btn pdflink'+(extraClass?" "+extraClass:"")+'" href="'+esc(RRB_SRC_PDF.url)+'" target="_blank" rel="noopener noreferrer">'+esc(RRB_SRC_PDF.label)+'</a>';
 }
+function srcPdfLinks(extraClass){
+  return '<p class="hint">This is the trust rituximab rate chart the app\'s rates come from.</p>'
+    +srcPdfAnchor(extraClass)
+    +'<p class="hint">Royal Marsden patient information factsheet (not the rate chart):</p>'
+    +'<a class="factlink" href="'+esc(RRB_FACTSHEET.url)+'" target="_blank" rel="noopener noreferrer">'+esc(RRB_FACTSHEET.label)+'</a>';
+}
 function dStr(ms){var d=new Date(ms);return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
 function tStr(ms){var d=new Date(ms);return pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());}
 function dtStr(ms){return dStr(ms)+" "+tStr(ms);}
@@ -1898,7 +1907,7 @@ function renderSettings(){
   var bt=$("bigTog");bt.setAttribute("aria-pressed",String(PREF.big));bt.textContent=PREF.big?"✔ Bigger buttons: on":"Bigger buttons: off";
   var ct=$("clrTog");ct.setAttribute("aria-pressed",String(PREF.autoclear));ct.textContent=PREF.autoclear?"✔ Auto-clear after saving: on":"Auto-clear after saving: off";
   var wrap=$("pdfLinkWrap");
-  if(wrap)wrap.innerHTML=srcPdfAnchor("setbtn");
+  if(wrap)wrap.innerHTML=srcPdfLinks("setbtn");
   updateNet();
 }
 /* ---------- offline indicator + saved copy ---------- */
@@ -2127,8 +2136,7 @@ function renderRxRef(){
   });
   h+='<div class="rxnote"><span class="rxrest">'+esc(RX_RESTART)+'</span> The app never suggests or calculates a restart rate. Rates always come straight from the chart.</div>';
   h+='<h3 style="margin:16px 0 0;font-size:16px">References</h3>';
-  h+='<p class="hint">Official Royal Marsden patient information factsheet (not the trust rate chart).</p>';
-  h+=srcPdfAnchor();
+  h+=srcPdfLinks();
   h+='<ul class="rxrefs">'+RX_REFS.map(function(r,i){return '<li>'+esc(r)+(RX_REF_URLS[i]||[]).map(function(u){return ' <a class="rxlink" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(u.replace(/^https:\/\//,""))+'</a>';}).join("")+'</li>';}).join("")+'</ul>';
   h+='<p class="hint">Sources opened and read on '+RX_REVIEWED+'. Content last reviewed '+RX_REVIEWED+'. Some sources are older or expired (flagged above). Not yet signed off by pharmacy or SACT governance: check with your governance lead before wider use.</p></div>';
   $("rxRef").innerHTML=h;
