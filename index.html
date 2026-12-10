@@ -666,7 +666,7 @@ html[data-big="1"] .tabbar{gap:4px}
   <section id="p-run" class="panel" hidden aria-labelledby="t-run">
     <div class="card" id="runEmpty" hidden>
       <h2>Nothing to run yet</h2>
-      <p class="hint">Enter a BSA or choose a chart dose row in Setup first.</p>
+      <p class="hint">Enter the prescribed dose or choose a chart dose row in Setup first.</p>
       <button class="btn primary big" id="toSetup">Back to setup</button>
     </div>
     <div id="runMain" hidden>
@@ -757,6 +757,7 @@ html[data-big="1"] .tabbar{gap:4px}
     <button type="button" class="btn setbtn" id="installBtn" hidden>📲 Install app</button>
     <h3 class="sh">About</h3>
     <p>Clinical aid only. Verify every dose and rate against the trust protocol and the prescription.</p>
+    <p class="hint">Dose is entered as the prescribed total dose in mg. <a href="https://majestickuyz.github.io/rituximab-rate-buddy/legacy/" style="color:inherit">Legacy version (with BSA calculator)</a>, kept for reference.</p>
     <div id="pdfLinkWrap"></div>
     <button type="button" class="btn go big" id="themeDone" style="margin-top:16px">Done</button>
   </div>
@@ -980,7 +981,9 @@ function fmtMSfloor(ms){var s=Math.max(0,Math.floor(ms/1000));var h=Math.floor(s
 function nowClock(){var d=new Date();return pad2(d.getHours())+":"+pad2(d.getMinutes());}
 
 /* ---------- state ---------- */
-var S={regimen:"single",level:"500",stage:"first",bagSel:"auto",rowSel:"auto",bsa:"",bsaMode:"calc",wt:"",ht:"",start:"",vol:"",ref:"600",tab:"setup"};
+/* Input sanity limit only (a typo guard). It is not a clinical limit: doses outside the chart range still show the existing "not on chart" warning. */
+var DOSE_MAX=5000;
+var S={regimen:"single",level:"500",stage:"first",bagSel:"auto",rowSel:"auto",dose:"",start:"",vol:"",ref:"600",tab:"setup"};
 var T={started:false,running:false,base:0,t0:0,idx:0,phaseStart:0,status:"run",phases:[],walls:[],sound:false,vib:false,startMin:null,reactions:[]};
 
 function derive(){
@@ -993,9 +996,9 @@ function derive(){
   else if(S.regimen==="split500"){perM2=isSub?500:isDay1?125:375;day1Text="Day 1: 125mg/m² in 100ml at 50mg/hr until finished.";}
   var bag=S.bagSel==="270"?"270":S.bagSel==="600"?"600":defaultBag;
   var table=CHART[bag];
-  var bsaNum=parseFloat(S.bsa);
-  var bsaOk=isFinite(bsaNum)&&bsaNum>=0.5&&bsaNum<=3.5;
-  var dose=bsaOk?perM2*bsaNum:null;
+  var doseNum=parseFloat(S.dose);
+  var doseOk=isFinite(doseNum)&&doseNum>0&&doseNum<=DOSE_MAX;
+  var dose=doseOk?doseNum:null;
   var nearest=null;
   if(dose!==null){for(var i=0;i<table.length;i++){var r=table[i];if(nearest===null||Math.abs(r.dose-dose)<Math.abs(nearest.dose-dose))nearest=r;}}
   var manual=null;
@@ -1018,7 +1021,7 @@ function derive(){
   }else if(isDay1){
     phases.push({title:"Day 1",mg:50,ml:null,dur:null,from:0,note:"until finished"});
   }
-  return {isSplit:isSplit,isSub:isSub,isDay1:isDay1,isChartFirst:isChartFirst,perM2:perM2,defaultBag:defaultBag,bag:bag,table:table,dose:dose,bsaNum:bsaNum,nearest:nearest,manual:manual,row:row,exact:exact,outside:outside,nominal:nominal,volOk:volOk,vol:vol,remainder:remainder,startMin:startMin,phases:phases,day1Text:day1Text};
+  return {isSplit:isSplit,isSub:isSub,isDay1:isDay1,isChartFirst:isChartFirst,perM2:perM2,defaultBag:defaultBag,bag:bag,table:table,dose:dose,nearest:nearest,manual:manual,row:row,exact:exact,outside:outside,nominal:nominal,volOk:volOk,vol:vol,remainder:remainder,startMin:startMin,phases:phases,day1Text:day1Text};
 }
 
 /* ---------- chips ---------- */
@@ -1054,7 +1057,7 @@ var MOODS={
   regimen:{t:"Hi! Which regimen?",m:"happy"},
   level:{t:"Pick the dose level",m:"happy"},
   stage:{t:"First or later?",m:"think"},
-  bsa:{t:"Pop in the BSA",m:"wow"},
+  dose:{t:"Pop in the dose",m:"wow"},
   bag:{t:"Which bag is it?",m:"happy"},
   vol:{t:"Check the bag label",m:"think"},
   row:{t:"Nearest row is glowing!",m:"cheer"},
@@ -1072,7 +1075,7 @@ function setMascot(mood,text){
 function visibleSteps(d){
   var a=["regimen"];
   if(S.regimen==="single")a.push("level");
-  a.push("stage","bsa");
+  a.push("stage","dose");
   if(!d.isDay1)a.push("bag");
   if(d.isSub)a.push("vol");
   if(d.isChartFirst)a.push("row");
@@ -1099,19 +1102,12 @@ function stepHTML(id,d){
     var o=d.isSplit?opt("day1","First · Day 1","50 or 125 mg/m² at 50 mg/hr",S.stage==="day1")+opt("day2","First · Day 2","Uses the pump rate chart",S.stage==="day2")+opt("subsequent","Subsequent","If tolerated, dose no longer split",S.stage==="subsequent")
       :opt("first","First infusion","Rate escalation from 50 mg/hr",S.stage==="first")+opt("subsequent","Subsequent","If tolerated: 20% then 80%",S.stage==="subsequent");
     h='<h2 class="q" id="wizQ" tabindex="-1">'+(d.isSplit?"Which infusion is this?":"First or subsequent?")+'</h2><p class="qsub">Tap one to continue.</p><div class="opts" role="radiogroup" aria-labelledby="wizQ">'+o+'</div>';
-  }else if(id==="bsa"){
-    var calc=S.bsaMode==="calc";
-    h='<h2 class="q" id="wizQ" tabindex="-1">'+(calc?"Weight and height?":"What is the BSA?")+'</h2><p class="qsub">'+(calc?"I will work out the BSA with the Mosteller formula. Nothing is stored.":"Body surface area in m². Only this number is used and nothing is stored.")+'</p>'+
-      '<div class="seg" role="group" aria-label="How to enter BSA"><button type="button" data-act="bsaMode" data-mode="calc" aria-pressed="'+calc+'">Weight &amp; height</button><button type="button" data-act="bsaMode" data-mode="direct" aria-pressed="'+(!calc)+'">Enter BSA directly</button></div>'+
-      (calc?
-        '<div class="fields2"><div><label class="lbl" for="wt">Weight (kg)</label><input class="input" id="wt" type="number" inputmode="decimal" step="0.1" min="20" max="300" autocomplete="off" placeholder="e.g. 70" value="'+S.wt+'"></div>'+
-        '<div><label class="lbl" for="ht">Height (cm)</label><input class="input" id="ht" type="number" inputmode="decimal" step="0.1" min="100" max="230" autocomplete="off" placeholder="e.g. 170" value="'+S.ht+'"></div></div>'
-      :
-        '<div class="stepper"><button type="button" class="btn" data-act="bsaMinus" aria-label="Decrease BSA by 0.05">−</button>'+
-        '<input class="input" id="bsa" type="number" inputmode="decimal" step="0.01" min="0.5" max="3.5" placeholder="e.g. 1.80" autocomplete="off" aria-label="BSA in square metres" value="'+(S.bsa||"")+'">'+
-        '<button type="button" class="btn" data-act="bsaPlus" aria-label="Increase BSA by 0.05">+</button></div>')+
-      '<p class="live" id="bsaLive" aria-live="polite"></p><div class="warnline" id="bsaWarn" role="status" hidden></div>'+
-      '<div class="wbtns"><button type="button" class="btn go" id="bsaNext" data-act="bsaNext">Next →</button><button type="button" class="btn quiet" data-act="bsaSkip">Skip BSA</button></div>';
+  }else if(id==="dose"){
+    h='<h2 class="q" id="wizQ" tabindex="-1">What is the prescribed dose?</h2><p class="qsub">'+(d.isSplit&&!d.isSub?"Total dose in mg for this day's infusion, exactly as prescribed. ":"Total dose in mg, exactly as prescribed. ")+'Only this number is used and nothing is stored.</p>'+
+      '<label class="lbl" for="dose">Prescribed total dose (mg)</label>'+
+      '<input class="input" id="dose" type="number" inputmode="decimal" step="any" min="1" max="'+DOSE_MAX+'" placeholder="e.g. 700" autocomplete="off" aria-label="Prescribed total dose in mg" value="'+(S.dose||"")+'">'+
+      '<p class="live" id="doseLive" aria-live="polite"></p><div class="warnline" id="doseWarn" role="status" hidden></div>'+
+      '<div class="wbtns"><button type="button" class="btn go" id="doseNext" data-act="doseNext">Next →</button><button type="button" class="btn quiet" data-act="doseSkip">Skip dose</button></div>';
   }else if(id==="bag"){
     h='<h2 class="q" id="wizQ" tabindex="-1">Which bag size?</h2><p class="qsub">Chart for this infusion: '+d.defaultBag+' ml.</p><div class="opts" role="radiogroup" aria-labelledby="wizQ">'+
       opt("auto","Per chart",d.defaultBag+" ml",S.bagSel==="auto")+opt("600","600 ml","",S.bagSel==="600")+opt("270","270 ml","",S.bagSel==="270")+'</div>';
@@ -1121,7 +1117,7 @@ function stepHTML(id,d){
       '<div class="wbtns"><button type="button" class="btn go" id="volUse" data-act="volUse">Use my number</button><button type="button" class="btn yellow" data-act="volDefault">Use '+d.nominal+' ml</button></div>';
   }else if(id==="row"){
     var n=d.nearest;
-    var sub=d.dose!==null?"Calculated dose "+fmtMg(d.dose)+(n?". Nearest row on the "+d.bag+" ml chart is "+n.dose+" mg.":""):"No BSA entered, so choose a row from the "+d.bag+" ml chart.";
+    var sub=d.dose!==null?"Prescribed dose "+fmtMg(d.dose)+(n?". Nearest row on the "+d.bag+" ml chart is "+n.dose+" mg.":""):"No dose entered, so choose a row from the "+d.bag+" ml chart.";
     var eff=d.row?String(d.row.dose):"";
     var w=warnText(d);
     h='<h2 class="q" id="wizQ" tabindex="-1">Which chart dose row?</h2><p class="qsub">'+sub+' Values in mg. Rates are always taken straight from the chart.</p>'+
@@ -1144,8 +1140,7 @@ function reviewRows(d,editable){
   row("regimen","Regimen",REG_LABEL[S.regimen]);
   if(S.regimen==="single")row("level","Dose level",S.level+" mg/m²");
   row("stage","Infusion",stageLabel(d));
-  if(S.bsaMode==="calc"&&S.wt!==""&&S.ht!==""&&d.dose!==null){row("bsa","Weight",S.wt+" kg");row("bsa","Height",S.ht+" cm");row("bsa","BSA",d.bsaNum.toFixed(2)+" m² (Mosteller)");}
-  else row("bsa","BSA",d.bsaNum&&d.dose!==null?d.bsaNum+" m²"+(S.bsaMode==="direct"?" (entered)":""):"Not entered");
+  row("dose","Prescribed dose",d.dose!==null?fmtMg(d.dose):"Not entered");
   if(!d.isDay1)row("bag","Bag size",d.bag+" ml"+(S.bagSel==="auto"?" (per chart)":""));
   if(d.isSub)row("vol","Bag volume",d.vol+" ml"+(d.volOk?"":" (default)"));
   if(d.isChartFirst)row("row","Dose row",d.row?d.row.dose+" mg"+(d.manual?" (chosen)":" (nearest)"):"Not chosen");
@@ -1153,7 +1148,7 @@ function reviewRows(d,editable){
   return rows.join("");
 }
 function reviewHTML(d,editable){
-  var dose=d.dose!==null?fmtMg(d.dose):"Enter BSA";
+  var dose=d.dose!==null?fmtMg(d.dose):"Enter dose";
   var rowTxt,rowSub;
   if(d.isChartFirst&&d.row){rowTxt=d.row.dose+" mg";rowSub=d.bag+" ml chart"+(d.manual?" · chosen":d.exact?" · exact":" · nearest");}
   else if(d.isChartFirst){rowTxt="Pick one";rowSub=d.bag+" ml chart";}
@@ -1166,7 +1161,7 @@ function reviewHTML(d,editable){
   var w=warnText(d);
   var h='<h2 class="q" id="wizQ" tabindex="-1">'+(editable?"All set?":"Current setup")+'</h2><p class="qsub">'+(editable?"Check the details. Tap any line to change it.":"Settings are locked while the timer is in progress.")+'</p>'+
     '<div class="score" style="padding:0;background:none;box-shadow:none;margin:0">'+
-    '<div><small>Calculated dose</small><div class="big'+(d.dose===null?' dim':'')+'">'+dose+'</div><small>'+(d.dose!==null?d.perM2+" mg/m² × "+d.bsaNum+" m²":d.perM2+" mg/m²")+'</small></div>'+
+    '<div><small>Prescribed dose</small><div class="big'+(d.dose===null?' dim':'')+'">'+dose+'</div><small>'+(d.dose!==null?"as entered":"not entered yet")+'</small></div>'+
     '<div><small>Chart row</small><div class="big'+(d.isChartFirst&&d.row?'':' dim')+'">'+rowTxt+'</div><small>'+rowSub+'</small></div>'+
     (w?'<div class="full warnline" role="status">'+w+'</div>':'')+
     (first?'<div class="full firstrate">'+first+'</div>':'')+'</div>'+
@@ -1191,7 +1186,7 @@ function renderWizard(dir){
     var m=MOODS[id]||MOODS.review;
     if(S.tab==="setup")setMascot(m.m,m.t);
     W.busy=false;
-    if(id==="bsa")bsaUi();else if(id==="vol")volUi();else if(id==="start")startUi();
+    if(id==="dose")doseUi();else if(id==="vol")volUi();else if(id==="start")startUi();
     if(dir){window.scrollTo(0,0);var q=$("wizQ");if(q)try{q.focus({preventScroll:true});}catch(e){}}
   }
   if(calm()||!dir||!W.painted){paint();}
@@ -1231,40 +1226,27 @@ function choose(step,v){
   else if(step==="bag"){S.bagSel=v;S.rowSel="auto";}
   else if(step==="row"){S.rowSel=v;}
 }
-function mostellerState(){
-  var w=parseFloat(S.wt),h=parseFloat(S.ht),msgs=[];
-  var wOk=isFinite(w)&&w>=20&&w<=300,hOk=isFinite(h)&&h>=100&&h<=230,bsa=null;
-  if(S.wt!==""&&!wOk)msgs.push("Weight should be between 20 and 300 kg. Please check it.");
-  if(S.ht!==""&&!hOk)msgs.push("Height should be between 100 and 230 cm. Please check it.");
-  if(wOk&&hOk){
-    var v=Math.round(Math.sqrt(h*w/3600)*100)/100;
-    if(v>=0.5&&v<=3.5)bsa=v;else msgs.push("BSA would be "+v.toFixed(2)+" m², outside the supported 0.5 to 3.5 m² range. Please check the weight and height.");
-  }
-  return {bsa:bsa,msgs:msgs};
-}
-function syncBsa(){if(S.bsaMode==="calc"){var m=mostellerState();S.bsa=m.bsa!==null?m.bsa.toFixed(2):"";}}
-function bsaUi(){
-  var d=derive(),lv=$("bsaLive"),nx=$("bsaNext"),wn=$("bsaWarn");
+function doseUi(){
+  var d=derive(),lv=$("doseLive"),nx=$("doseNext"),wn=$("doseWarn");
   if(!lv)return;
-  var calc=S.bsaMode==="calc",m=calc?mostellerState():{msgs:[]};
+  var msg="";
+  if(S.dose!==""&&d.dose===null){
+    var v=parseFloat(S.dose);
+    msg=(isFinite(v)&&v>DOSE_MAX)?"That dose looks too high. Please check it against the prescription.":"Enter the dose in mg as a number above 0.";
+  }
   if(d.dose!==null){
     lv.className="live";
-    lv.innerHTML=(calc?"BSA "+d.bsaNum.toFixed(2)+" m² (Mosteller)":"BSA "+d.bsaNum+" m²")+"<small>Dose: "+fmtMg(d.dose)+" ("+d.perM2+" mg/m² × "+d.bsaNum+" m²)</small>";
+    lv.innerHTML="Prescribed dose "+fmtMg(d.dose);
     nx.disabled=false;
   }else{
     lv.className="live dim";
-    lv.textContent=calc?"BSA will show here":(S.bsa?"Enter a BSA between 0.5 and 3.5":"Dose will show here");
+    lv.textContent="Dose will show here";
     nx.disabled=true;
   }
-  wn.hidden=!m.msgs.length;wn.textContent=m.msgs.join(" ");
+  wn.hidden=!msg;wn.textContent=msg;
 }
 function volUi(){var b=$("volUse");if(!b)return;b.disabled=!derive().volOk;}
 function startUi(){var b=$("startNext");if(!b)return;var ok=parseClock(S.start)!==null;b.textContent=ok?"Next →":"Skip";}
-function nudgeBsa(delta){
-  var v=parseFloat(S.bsa);if(!isFinite(v))v=1.8-delta;
-  v=Math.round((v+delta)*100)/100;v=Math.min(3.5,Math.max(0.5,v));
-  S.bsa=v.toFixed(2);$("bsa").value=S.bsa;S.rowSel="auto";bsaUi();
-}
 function wizClick(e){
   if(W.busy)return;
   var t=e.target.closest("[data-v],[data-act],[data-edit]");
@@ -1278,11 +1260,8 @@ function wizClick(e){
     W.busy=true;setTimeout(function(){W.busy=false;advance();},calm()?0:260);return;
   }
   var a=t.getAttribute("data-act");
-  if(a==="bsaMinus")nudgeBsa(-0.05);
-  else if(a==="bsaPlus")nudgeBsa(0.05);
-  else if(a==="bsaNext"){if(derive().dose!==null)advance();}
-  else if(a==="bsaSkip"){S.bsa="";S.wt="";S.ht="";S.rowSel="auto";advance();}
-  else if(a==="bsaMode"){S.bsaMode=t.getAttribute("data-mode")==="direct"?"direct":"calc";S.rowSel="auto";syncBsa();renderWizard(0);}
+  if(a==="doseNext"){if(derive().dose!==null)advance();}
+  else if(a==="doseSkip"){S.dose="";S.rowSel="auto";advance();}
   else if(a==="volUse"){if(derive().volOk)advance();}
   else if(a==="volDefault"){S.vol="";advance();}
   else if(a==="nearest"){S.rowSel="auto";advance();}
@@ -1292,17 +1271,14 @@ function wizClick(e){
 }
 function wizInput(e){
   var t=e.target;
-  if(t.id==="bsa"){S.bsa=t.value;S.rowSel="auto";bsaUi();}
-  else if(t.id==="wt"){S.wt=t.value;syncBsa();S.rowSel="auto";bsaUi();}
-  else if(t.id==="ht"){S.ht=t.value;syncBsa();S.rowSel="auto";bsaUi();}
+  if(t.id==="dose"){S.dose=t.value;S.rowSel="auto";doseUi();}
   else if(t.id==="vol"){S.vol=t.value;volUi();}
   else if(t.id==="startT"){S.start=t.value;startUi();}
 }
 function wizKey(e){
   if(e.key!=="Enter")return;
   var id=e.target.id;
-  if(id==="wt"){e.preventDefault();var hh=$("ht");if(hh)hh.focus();}
-  else if((id==="bsa"||id==="ht")&&derive().dose!==null){e.preventDefault();advance();}
+  if(id==="dose"&&derive().dose!==null){e.preventDefault();advance();}
   else if(id==="vol"&&derive().volOk){e.preventDefault();advance();}
   else if(id==="startT"){e.preventDefault();if(parseClock(S.start)===null)S.start="";advance();}
 }
@@ -1610,10 +1586,7 @@ function recordItems(){
   A("kv","Regimen",REG_LABEL[S.regimen]);
   A("kv","Infusion",stageLabel(d));
   A("kv","Dose level",d.perM2+" mg/m²");
-  var wtOk=S.bsaMode==="calc"&&S.wt!==""&&S.ht!==""&&d.bsaNum>0;
-  A("kv","Weight / height",wtOk?S.wt+" kg / "+S.ht+" cm":"not entered");
-  A("kv","BSA",d.bsaNum>0&&isFinite(d.bsaNum)&&S.bsa!==""?d.bsaNum.toFixed(2)+" m²"+(S.bsaMode==="calc"?" (Mosteller)":" (entered directly)"):"not entered (dose row chosen from the chart)");
-  A("kv","Calculated dose",d.dose!==null?Math.round(d.dose)+" mg ("+d.perM2+" mg/m² × "+d.bsaNum.toFixed(2)+" m²)":"not calculated");
+  A("kv","Prescribed dose",d.dose!==null?fmtMg(d.dose):"not entered (dose row chosen from the chart)");
   A("kv","Chart row",d.isChartFirst&&d.row?d.row.dose+" mg, "+d.bag+" ml chart ("+(S.rowSel!=="auto"?"chosen manually":d.exact?"exact match":"nearest row")+")":"none (Day 1 / subsequent infusions do not use a chart row)");
   A("kv","Bag / volume",d.isDay1?d.day1Text:(d.isSub?d.vol:d.bag)+" ml");
   if(S.start)A("kv","Planned start",S.start);
@@ -2755,6 +2728,8 @@ document.addEventListener("keydown",function(e){
 
 
 /* ---------- first-run welcome: trust chart PDF ---------- */
+/* Tidy up: earlier versions had a BSA calculator. They stored nothing, but remove any stray BSA / weight / height keys just in case. */
+(function(){try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^rrb[-_]?.*(bsa|weight|height)|^rrb[-_](wt|ht)$/i.test(k))ks.push(k);}ks.forEach(function(k){localStorage.removeItem(k);});}catch(e){}})();
 var WELCOME_KEY="rrb_seen_chart_v1";
 var welcomeOpener=null;
 function chartSeen(){
@@ -2810,7 +2785,7 @@ window.addEventListener("hashchange",function(){
 });
 
 $("toast").addEventListener("click",function(){showTab("run");});
-$("toSetup").addEventListener("click",function(){openSetupAt(derive().isChartFirst?"row":"bsa");});
+$("toSetup").addEventListener("click",function(){openSetupAt(derive().isChartFirst?"row":"dose");});
 $("wizBody").addEventListener("click",wizClick);
 $("wizBody").addEventListener("input",wizInput);
 $("wizBody").addEventListener("keydown",wizKey);

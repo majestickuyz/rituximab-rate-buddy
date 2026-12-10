@@ -31,3 +31,13 @@ All URLs are relative, so the same files also work from a custom domain or any o
 Rebuild with `python3 make-ghpages.py` (it computes a content hash for the cache name in `sw.js`), or bump `VERSION` in `sw.js`
 by hand if you edit files directly. Devices pick up the new version the next time they open the app while online;
 the old cache is deleted automatically. A new version never reloads a page that is running an infusion timer.
+
+## Legacy version (with the BSA calculator)
+
+The app used to work out the dose from weight and height (BSA). That calculator has been removed: the prescribed total dose
+(mg) is now typed in directly, and every rate still comes from the trust chart.
+The previous version is kept, frozen, so it can be used again if ever needed:
+
+* live copy: `https://majestickuyz.github.io/rituximab-rate-buddy/legacy/` (own service worker and cache, own banner)
+* git branch: `legacy-with-bsa` (the repository exactly as it was before the change)
+* source of that copy: the `legacy/` folder (built by `make-legacy.py` in the working copy; do not regenerate it)

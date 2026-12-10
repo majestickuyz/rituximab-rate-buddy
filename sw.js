@@ -1,7 +1,7 @@
 /* Rituximab Rate Buddy service worker: cache-first precache of every file.
    The cache name carries a content hash, so any change to the app creates a new cache
    and the activate step deletes the old ones. */
-const VERSION = "e33e73196528";
+const VERSION = "f8c847b142cb";
 const CACHE = "rrb-" + VERSION;
 const PRECACHE = [
   "./",
@@ -34,6 +34,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // The frozen legacy copy (/legacy/) has its own service worker and caches: never answer for it here.
+  if (url.pathname.indexOf("/legacy/") !== -1) return;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
       if (hit) return hit;
